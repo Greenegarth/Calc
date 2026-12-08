@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Calculadora Face to Face</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    :root {
+      --client-scale: 1;
+      --op-scale: 1;
+      --top-height: 34dvh;
+
+      --bg-app: #f1f5f9;
+      --text-app: #0f172a;
+      --bg-client: #1e1b4b;
+      --bg-nav: #ffffff;
+      --border-nav: #e2e8f0;
+      --bg-main: #f8fafc;
+      --bg-key: #ffffff;
+      --border-key: #cbd5e1;
+      --bg-key-alt: #e2e8f0;
+      --bg-modal: #ffffff;
+    }
+
+    html.dark {
+      --bg-app: #020617;
+      --text-app: #f8fafc;
+      --bg-client: #0f172a;
+      --bg-nav: #0f172a;
+      --border-nav: #1e293b;
+      --bg-main: #020617;
+      --bg-key: #0f172a;
+      --border-key: #1e293b;
+      --bg-key-alt: #1e293b;
+      --bg-modal: #0f172a;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      min-height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: none;
+      background-color: var(--bg-app);
+      color: var(--text-app);
+    }
+
+    /* Pantalla superior invertida 180 grados */
+    .client-screen-wrapper {
+      height: var(--top-height);
+      min-height: 110px;
+      transform: rotate(180deg);
+      transition: height 0.15s ease;
+      background-color: var(--bg-client);
+    }
+
+    .top-bar {
+      background-color: var(--bg-nav);
+      border-color: var(--border-nav);
+    }
+
+    .main-area {
+      background-color: var(--bg-main);
+    }
+
+    .key-num {
+      background-color: var(--bg-key);
+      border: 1px solid var(--border-key);
+      color: var(--text-app);
+    }
+
+    .key-alt {
+      background-color: var(--bg-key-alt);
+    }
+
+    .modal-card {
+      background-color: var(--bg-modal);
+      color: var(--text-app);
+      border: 1px solid var(--border-nav);
+    }
+
+    .client-expr {
+      font-size: calc(clamp(2.2rem, 7vw, 4.4rem) * var(--client-scale));
+      line-height: 1.1;
+    }
+
+    .client-main {
+      font-size: calc(clamp(9.5rem, 34vw, 21rem) * var(--client-scale));
+      line-height: 0.92;
+      letter-spacing: -0.03em;
+    }
+
+    .op-expr {
+      font-size: calc(clamp(1.65rem, 5vw, 2.8rem) * var(--op-scale));
+      line-height: 1.1;
+    }
+
+    .op-main {
+      font-size: calc(clamp(5.2rem, 17vw, 9.2rem) * var(--op-scale));
+      line-height: 0.96;
+      letter-spacing: -0.025em;
+    }
+
+    .op-preview {
+      font-size: calc(clamp(1.5rem, 4.4vw, 2.4rem) * var(--op-scale));
+      line-height: 1.1;
+    }
+
+    .calc-btn {
+      font-size: calc(clamp(2.1rem, 6.8vw, 3.6rem) * var(--op-scale));
+      transition: transform 0.06s ease, opacity 0.12s ease;
+      cursor: pointer;
+    }
+
+    .calc-btn:active {
+      transform: scale(0.95);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* En modo expandido oculta etiquetas y maximiza el espacio útil */
+    body.expanded-view .client-header-row,
+    body.expanded-view .client-footer-row,
+    body.expanded-view .op-header-row {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between font-sans">
+
+  <!-- PANTALLA SUPERIOR INVERTIDA (VISTA CLIENTE) -->
+  <section id="clientPanel" class="client-screen-wrapper w-full text-white border-b-2 border-indigo-500/40 px-4 py-2 flex flex-col justify-between relative shadow-lg">
+    <div class="client-header-row flex items-center justify-between text-xs uppercase tracking-wider text-indigo-300/80 font-semibold shrink-0">
+      <span class="flex items-center gap-1.5">
+        <span id="liveDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Vista Cliente
+      </span>
+      <span id="clientModeBadge" class="px-2 py-0.5 rounded bg-white/10 text-[11px]">Operación completa</span>
+    </div>
+
+    <!-- Contenido normal visible para el cliente -->
+    <div id="clientContent" class="flex-1 flex flex-col justify-center items-end overflow-hidden w-full my-0.5">
+      <div id="clientExprWrap" class="w-full flex justify-end items-center overflow-hidden mb-1">
+        <div id="clientExpr" class="client-expr text-indigo-200/85 font-mono whitespace-nowrap">0</div>
+      </div>
+      <div id="clientMainWrap" class="w-full flex justify-end items-center overflow-hidden">
+        <div id="clientMain" class="client-main font-bold font-mono whitespace-nowrap text-white">0</div>
+      </div>
+    </div>
+
+    <!-- Pantalla de privacidad cuando está pausada -->
+    <div id="clientPrivacyOverlay" class="hidden flex-1 flex-col items-center justify-center text-center">
+      <div class="px-4 py-2 rounded-xl bg-white/10 border border-white/15 text-indigo-200 text-base font-medium">
+        Calculando monto...
+      </div>
+    </div>
+
+    <div class="client-footer-row text-[11px] text-indigo-300/60 text-center shrink-0">
+      Total mostrado al cliente
+    </div>
+  </section>
+
+  <!-- BARRA CENTRAL DE CONTROLES -->
+  <nav class="top-bar w-full border-y px-2 py-1.5 flex items-center justify-between gap-1 z-20 shrink-0">
+    <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+      <button type="button" onclick="window.f2f && f2f.togglePrivacy()" class="cursor-pointer px-2 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 flex items-center gap-1 shrink-0">
+        <span id="privacyIcon">👁️</span>
+        <span id="privacyLabel">Visible</span>
+      </button>
+
+      <button id="btnViewMode" type="button" onclick="window.f2f && f2f.toggleViewMode()" class="cursor-pointer px-2 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 shrink-0">
+        Todo
+      </button>
+
+      <button type="button" onclick="window.f2f && f2f.copyEquation()" class="cursor-pointer px-2 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 flex items-center gap-1 shrink-0" title="Copiar operación completa (ej. 50+50=100)">
+        <span>📋</span>
+        <span>Copiar</span>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-1 shrink-0">
+      <button id="btnFullscreen" type="button" onclick="window.f2f && f2f.toggleFullscreen()" class="key-alt cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1" title="Expandir / Pantalla completa">
+        <span id="fsIcon">⛶</span>
+      </button>
+
+      <button type="button" onclick="window.f2f && f2f.openHistory()" class="key-alt cursor-pointer px-2 py-1.5 rounded-lg text-xs font-semibold">
+        🕒 <span id="historyCount">0</span>
+      </button>
+
+      <button type="button" onclick="window.f2f && f2f.openSettings()" class="key-alt cursor-pointer px-2 py-1.5 rounded-lg text-xs font-semibold">
+        ⚙️ Ajustes
+      </button>
+
+      <button type="button" onclick="window.f2f && f2f.toggleTheme()" class="key-alt cursor-pointer px-2 py-1.5 rounded-lg text-xs font-semibold" title="Cambiar modo oscuro/claro">
+        <span id="themeIcon">☀️</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- SECCIÓN INFERIOR: VISOR OPERADOR + TECLADO -->
+  <main class="main-area flex-1 flex flex-col justify-between px-3 pt-1 pb-2">
+    <div class="w-full flex flex-col items-end justify-center px-1 py-0.5 shrink-0 overflow-hidden">
+      <div class="op-header-row w-full flex items-center justify-between gap-2 overflow-hidden">
+        <span class="text-[11px] uppercase tracking-wider font-semibold opacity-50 shrink-0">Tu vista</span>
+        <div id="opExprWrap" class="flex-1 flex justify-end overflow-hidden">
+          <div id="opExpr" class="op-expr font-mono opacity-65 whitespace-nowrap">0</div>
+        </div>
+      </div>
+      <div id="opMainWrap" class="w-full flex justify-end overflow-hidden">
+        <div id="opMain" class="op-main font-bold font-mono whitespace-nowrap">0</div>
+      </div>
+      <div id="opPreview" class="op-preview font-mono text-emerald-500 min-h-[1.35rem] truncate max-w-full"></div>
+    </div>
+
+    <div id="keypad" class="grid grid-cols-4 gap-1.5 flex-1 min-h-[230px] pt-0.5">
+      <button type="button" onclick="f2f.clearAll()" class="calc-btn rounded-2xl font-bold bg-rose-500/15 text-rose-500 border border-rose-500/25 flex items-center justify-center">AC</button>
+      <button type="button" onclick="f2f.backspace()" class="calc-btn key-alt rounded-2xl font-bold flex items-center justify-center">⌫</button>
+      <button type="button" onclick="f2f.inputPercent()" class="calc-btn key-alt rounded-2xl font-bold text-indigo-500 flex items-center justify-center">%</button>
+      <button type="button" onclick="f2f.inputOperator('/')" class="calc-btn rounded-2xl font-bold bg-indigo-600 text-white shadow-sm flex items-center justify-center">÷</button>
+
+      <button type="button" onclick="f2f.inputDigit('7')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">7</button>
+      <button type="button" onclick="f2f.inputDigit('8')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">8</button>
+      <button type="button" onclick="f2f.inputDigit('9')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">9</button>
+      <button type="button" onclick="f2f.inputOperator('*')" class="calc-btn rounded-2xl font-bold bg-indigo-600 text-white shadow-sm flex items-center justify-center">×</button>
+
+      <button type="button" onclick="f2f.inputDigit('4')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">4</button>
+      <button type="button" onclick="f2f.inputDigit('5')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">5</button>
+      <button type="button" onclick="f2f.inputDigit('6')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">6</button>
+      <button type="button" onclick="f2f.inputOperator('-')" class="calc-btn rounded-2xl font-bold bg-indigo-600 text-white shadow-sm flex items-center justify-center">−</button>
+
+      <button type="button" onclick="f2f.inputDigit('1')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">1</button>
+      <button type="button" onclick="f2f.inputDigit('2')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">2</button>
+      <button type="button" onclick="f2f.inputDigit('3')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">3</button>
+      <button type="button" onclick="f2f.inputOperator('+')" class="calc-btn rounded-2xl font-bold bg-indigo-600 text-white shadow-sm flex items-center justify-center">+</button>
+
+      <button type="button" onclick="f2f.inputDigit('0')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">0</button>
+      <button type="button" onclick="f2f.inputDigit('00')" class="calc-btn key-num rounded-2xl font-semibold shadow-sm flex items-center justify-center">00</button>
+      <button type="button" onclick="f2f.inputDot()" class="calc-btn key-num rounded-2xl font-bold shadow-sm flex items-center justify-center">.</button>
+      <button type="button" onclick="f2f.calculateEquals()" class="calc-btn rounded-2xl font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md flex items-center justify-center">=</button>
+    </div>
+  </main>
+
+  <!-- MODAL DE AJUSTES DE TAMAÑO -->
+  <div id="settingsModal" onclick="if(event.target===this) f2f.closeSettings()" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-3">
+    <div class="modal-card rounded-2xl w-full max-w-md p-4 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-500/20 pb-2.5">
+        <h2 class="font-bold text-base">⚙️ Ajustes de Tamaño</h2>
+        <button type="button" onclick="f2f.closeSettings()" class="key-alt cursor-pointer px-2.5 py-1 rounded-lg text-sm font-bold">✕</button>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold opacity-70 mb-1.5">Disminuir o restaurar tamaño</label>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" onclick="f2f.applyPreset('compact')" class="key-alt cursor-pointer py-1.5 px-2 rounded-lg text-xs font-semibold hover:bg-indigo-600 hover:text-white">Compacto</button>
+          <button type="button" onclick="f2f.applyPreset('medium')" class="key-alt cursor-pointer py-1.5 px-2 rounded-lg text-xs font-semibold hover:bg-indigo-600 hover:text-white">Mediano</button>
+          <button type="button" onclick="f2f.applyPreset('large')" class="key-alt cursor-pointer py-1.5 px-2 rounded-lg text-xs font-semibold hover:bg-indigo-600 hover:text-white">Grande</button>
+          <button type="button" onclick="f2f.applyPreset('max')" class="key-alt cursor-pointer py-1.5 px-2 rounded-lg text-xs font-semibold hover:bg-indigo-600 hover:text-white">Máx (100%)</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between text-xs font-semibold mb-1">
+          <span>Números y Letras Cliente (Invertida)</span>
+          <span id="valClientScale" class="text-indigo-500 font-mono">100%</span>
+        </div>
+        <input id="rangeClientScale" type="range" min="35" max="100" step="5" value="100" oninput="f2f.setClientScale(this.value)" class="w-full accent-indigo-600 cursor-pointer" />
+      </div>
+
+      <div>
+        <div class="flex justify-between text-xs font-semibold mb-1">
+          <span>Tu Visor y Botones (Operador)</span>
+          <span id="valOpScale" class="text-indigo-500 font-mono">100%</span>
+        </div>
+        <input id="rangeOpScale" type="range" min="40" max="100" step="5" value="100" oninput="f2f.setOpScale(this.value)" class="w-full accent-indigo-600 cursor-pointer" />
+      </div>
+
+      <div>
+        <div class="flex justify-between text-xs font-semibold mb-1">
+          <span>Altura Pantalla Cliente</span>
+          <span id="valTopHeight" class="text-indigo-500 font-mono">34%</span>
+        </div>
+        <input id="rangeTopHeight" type="range" min="28" max="58" step="1" value="34" oninput="f2f.setTopHeight(this.value)" class="w-full accent-indigo-600 cursor-pointer" />
+      </div>
+
+      <div class="flex items-center justify-between gap-3 pt-3 border-t border-slate-500/20">
+        <button type="button" onclick="f2f.resetSettings()" class="cursor-pointer text-xs font-semibold text-rose-500 hover:underline">Restablecer ajustes</button>
+        <span class="text-[10px] opacity-60 text-right">✓ Configuración guardada automáticamente</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE HISTORIAL -->
+  <div id="historyModal" onclick="if(event.target===this) f2f.closeHistory()" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-3">
+    <div class="modal-card rounded-2xl w-full max-w-md p-4 shadow-2xl flex flex-col max-h-[75dvh]">
+      <div class="flex items-center justify-between border-b border-slate-500/20 pb-2.5 mb-2">
+        <h2 class="font-bold text-base">🕒 Historial de Operaciones</h2>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="f2f.clearHistory()" class="cursor-pointer text-xs font-semibold text-rose-500 hover:underline">Borrar</button>
+          <button type="button" onclick="f2f.closeHistory()" class="key-alt cursor-pointer px-2.5 py-1 rounded-lg text-sm font-bold">✕</button>
+        </div>
+      </div>
+      <div id="historyList" class="flex-1 overflow-y-auto space-y-2 pr-1">
+        <p class="text-xs opacity-60 text-center py-6">Aún no hay cálculos guardados.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST DE NOTIFICACIÓN -->
+  <div id="toast" class="pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 text-white text-sm font-semibold shadow-xl border border-white/15 opacity-0 transition-opacity duration-200">
+    Copiado
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'face2face_calc_prefs_v7';
+      const DATA_KEY = 'face2face_calc_data_v1';
+      const API_URL = 'https://script.google.com/macros/s/AKfycbxn-lkr4BcTsW_E7hhBT5DFShzateA--X8Cyx1HRdhG6ubAzLfYMv3bPjUvX7G2JJOaDg/exec';
+
+      const defaultPrefs = {
+        clientScale: 100,
+        opScale: 100,
+        topHeight: 34,
+        dark: true,
+        onlyTotal: false,
+        updatedAt: 0
+      };
+
+      let prefs = loadPrefs();
+      let tokens = [];
+      let currentInput = '0';
+      let justEvaluated = false;
+      let lastFullEquation = '';
+      let isPrivate = false;
+      let isExpanded = false;
+      let history = [];
+      let toastTimer = null;
+
+      const savedData = loadCalcData();
+      if (savedData) {
+        history = Array.isArray(savedData.history) ? savedData.history.slice(0, 30) : [];
+        tokens = Array.isArray(savedData.tokens) ? savedData.tokens : [];
+        currentInput = typeof savedData.currentInput === 'string' ? savedData.currentInput : '0';
+        justEvaluated = !!savedData.justEvaluated;
+        lastFullEquation = typeof savedData.lastFullEquation === 'string' ? savedData.lastFullEquation : '';
+      }
+
+      function readStore(key) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) return raw;
+        } catch (e) {}
+
+        try {
+          const match = document.cookie.match(new RegExp('(?:^|; )' + key + '=([^;]*)'));
+          if (match) return decodeURIComponent(match[1]);
+        } catch (e) {}
+
+        try {
+          if (window.name && window.name.startsWith('F2F_STORE:')) {
+            const bag = JSON.parse(window.name.slice('F2F_STORE:'.length));
+            if (bag && bag[key]) return bag[key];
+          }
+        } catch (e) {}
+
+        return null;
+      }
+
+      function writeStore(key, value, cookieValue) {
+        try {
+          localStorage.setItem(key, value);
+        } catch (e) {}
+
+        try {
+          document.cookie = key + '=' + encodeURIComponent(cookieValue || value) + '; path=/; max-age=31536000; SameSite=Lax';
+        } catch (e) {}
+
+        try {
+          let bag = {};
+          if (window.name && window.name.startsWith('F2F_STORE:')) {
+            bag = JSON.parse(window.name.slice('F2F_STORE:'.length)) || {};
+          }
+          bag[key] = cookieValue || value;
+          window.name = 'F2F_STORE:' + JSON.stringify(bag);
+        } catch (e) {}
+      }
+
+      function normalizePrefs(source) {
+        const data = source && typeof source === 'object' ? source : {};
+        const boundedNumber = (key, fallback, min, max) => {
+          const value = Number(data[key]);
+          return Number.isFinite(value)
+            ? Math.min(max, Math.max(min, value))
+            : fallback;
+        };
+
+        return {
+          clientScale: boundedNumber('clientScale', defaultPrefs.clientScale, 35, 100),
+          opScale: boundedNumber('opScale', defaultPrefs.opScale, 40, 100),
+          topHeight: boundedNumber('topHeight', defaultPrefs.topHeight, 28, 58),
+          dark: typeof data.dark === 'boolean' ? data.dark : defaultPrefs.dark,
+          onlyTotal: typeof data.onlyTotal === 'boolean' ? data.onlyTotal : defaultPrefs.onlyTotal,
+          updatedAt: Number.isFinite(Number(data.updatedAt)) ? Number(data.updatedAt) : 0
+        };
+      }
+
+      function loadPrefs() {
+        try {
+          const raw = readStore(STORAGE_KEY);
+          if (raw) return normalizePrefs(JSON.parse(raw));
+        } catch (e) {
+          console.warn('No se pudieron cargar los ajustes guardados:', e);
+        }
+        return { ...defaultPrefs };
+      }
+
+      // ---------- Sincronización de ajustes con Apps Script (API JSON) ----------
+      let prefsSaveTimer = null;
+      let prefsRevision = 0;
+      let pendingSync = false;
+
+      function apiCall(params) {
+        const qs = Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
+        return fetch(API_URL + '?' + qs, { cache: 'no-store', keepalive: true }).then(r => r.json());
+      }
+
+      function syncPrefs() {
+        if (!pendingSync || !navigator.onLine) return;
+        const snapshot = normalizePrefs(prefs);
+        apiCall({ action: 'save', data: JSON.stringify(snapshot) })
+          .then(res => {
+            if (res && res.ok && prefs.updatedAt === snapshot.updatedAt) pendingSync = false;
+          })
+          .catch(() => {});
+      }
+
+      function savePrefs() {
+        prefsRevision += 1;
+        prefs.updatedAt = Date.now();
+        const serialized = JSON.stringify(prefs);
+        writeStore(STORAGE_KEY, serialized, serialized);
+        pendingSync = true;
+        clearTimeout(prefsSaveTimer);
+        prefsSaveTimer = setTimeout(syncPrefs, 500);
+      }
+
+      function loadPrefsFromServer() {
+        if (!navigator.onLine) return;
+        const rev = prefsRevision;
+        apiCall({ action: 'get' }).then(res => {
+          if (!res || !res.ok) return;
+          if (!res.prefs) { pendingSync = true; syncPrefs(); return; }
+          const sp = normalizePrefs(res.prefs);
+          if (sp.updatedAt > prefs.updatedAt) {
+            if (prefsRevision !== rev) return;
+            prefs = sp;
+            const s = JSON.stringify(prefs);
+            writeStore(STORAGE_KEY, s, s);
+            applyPrefs();
+            render();
+          } else if (sp.updatedAt < prefs.updatedAt) {
+            pendingSync = true;
+            syncPrefs();
+          }
+        }).catch(() => {});
+      }
+
+      function loadCalcData() {
+        try {
+          const raw = readStore(DATA_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return null;
+      }
+
+      function saveCalcData() {
+        const payload = JSON.stringify({
+          history: history.slice(0, 30),
+          tokens,
+          currentInput,
+          justEvaluated,
+          lastFullEquation
+        });
+        const compactPayload = JSON.stringify({ history: history.slice(0, 12) });
+        writeStore(DATA_KEY, payload, compactPayload);
+      }
+
+      function applyPrefs() {
+        document.documentElement.style.setProperty('--client-scale', String(prefs.clientScale / 100));
+        document.documentElement.style.setProperty('--op-scale', String(prefs.opScale / 100));
+        document.documentElement.style.setProperty('--top-height', prefs.topHeight + 'dvh');
+
+        if (prefs.dark) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+
+        const themeIcon = document.getElementById('themeIcon');
+        if (themeIcon) themeIcon.textContent = prefs.dark ? '☀️' : '🌙';
+
+        const btnViewMode = document.getElementById('btnViewMode');
+        const elClientModeBadge = document.getElementById('clientModeBadge');
+        if (btnViewMode) btnViewMode.textContent = prefs.onlyTotal ? 'Solo total' : 'Todo';
+        if (elClientModeBadge) elClientModeBadge.textContent = prefs.onlyTotal ? 'Solo total' : 'Operación completa';
+
+        const rangeClientScale = document.getElementById('rangeClientScale');
+        const rangeOpScale = document.getElementById('rangeOpScale');
+        const rangeTopHeight = document.getElementById('rangeTopHeight');
+        const valClientScale = document.getElementById('valClientScale');
+        const valOpScale = document.getElementById('valOpScale');
+        const valTopHeight = document.getElementById('valTopHeight');
+
+        if (rangeClientScale) rangeClientScale.value = prefs.clientScale;
+        if (rangeOpScale) rangeOpScale.value = prefs.opScale;
+        if (rangeTopHeight) rangeTopHeight.value = prefs.topHeight;
+        if (valClientScale) valClientScale.textContent = prefs.clientScale + '%';
+        if (valOpScale) valOpScale.textContent = prefs.opScale + '%';
+        if (valTopHeight) valTopHeight.textContent = prefs.topHeight + '%';
+
+        fitAllDisplays();
+      }
+
+      function evaluateTokens(tokenList) {
+        if (!tokenList.length) return 0;
+        const clean = [...tokenList];
+        if (['+', '-', '*', '/'].includes(clean[clean.length - 1])) {
+          clean.pop();
+        }
+        if (!clean.length) return 0;
+
+        const pass1 = [];
+        let i = 0;
+        while (i < clean.length) {
+          const item = clean[i];
+          if (item === '*' || item === '/') {
+            const prev = parseFloat(pass1.pop());
+            const next = parseFloat(clean[i + 1]);
+            if (isNaN(prev) || isNaN(next)) return NaN;
+            if (item === '/' && next === 0) return Infinity;
+            pass1.push(item === '*' ? prev * next : prev / next);
+            i += 2;
+          } else {
+            pass1.push(item);
+            i++;
+          }
+        }
+
+        let total = parseFloat(pass1[0]);
+        if (isNaN(total)) return NaN;
+        for (let j = 1; j < pass1.length; j += 2) {
+          const op = pass1[j];
+          const val = parseFloat(pass1[j + 1]);
+          if (isNaN(val)) break;
+          if (op === '+') total += val;
+          if (op === '-') total -= val;
+        }
+
+        return Math.round((total + Number.EPSILON) * 1e10) / 1e10;
+      }
+
+      function formatDisplayNumber(val) {
+        if (val === Infinity || val === -Infinity || Number.isNaN(val)) return 'Error';
+        const str = String(val);
+        if (str.includes('e')) return str;
+        const parts = str.split('.');
+        const intPart = parts[0];
+        const decPart = parts[1];
+        const sign = intPart.startsWith('-') ? '-' : '';
+        const digits = intPart.replace('-', '');
+        const formattedInt = sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return decPart !== undefined ? formattedInt + '.' + decPart : formattedInt;
+      }
+
+      function opSymbol(op) {
+        return op === '*' ? '×' : op === '/' ? '÷' : op === '-' ? '−' : op;
+      }
+
+      function getCopyableEquation() {
+        if (justEvaluated && lastFullEquation) {
+          return lastFullEquation;
+        }
+        const list = [...tokens];
+        if (currentInput !== '') list.push(currentInput);
+        if (!list.length) return '0=0';
+        const expr = list.map(t => (['+', '-', '*', '/'].includes(t) ? opSymbol(t) : t)).join('');
+        const res = evaluateTokens(list);
+        const resStr = Number.isFinite(res) ? String(res) : 'Error';
+        return expr + '=' + resStr;
+      }
+
+      function fitElementToBox(el, wrap, maxHeightRatio) {
+        if (!el || !wrap) return;
+        el.style.fontSize = '';
+        const containerWidth = wrap.clientWidth;
+        const textWidth = el.scrollWidth;
+        let computedSize = parseFloat(window.getComputedStyle(el).fontSize);
+
+        if (containerWidth > 0 && textWidth > containerWidth) {
+          const ratio = (containerWidth / textWidth) * 0.95;
+          computedSize = Math.max(18, computedSize * ratio);
+          el.style.fontSize = computedSize + 'px';
+        }
+
+        if (maxHeightRatio) {
+          const clientContent = document.getElementById('clientContent');
+          if (clientContent && clientContent.clientHeight > 0) {
+            const maxPx = clientContent.clientHeight * maxHeightRatio;
+            if (computedSize > maxPx) {
+              el.style.fontSize = Math.max(20, maxPx) + 'px';
+            }
+          }
+        }
+      }
+
+      function fitAllDisplays() {
+        fitElementToBox(document.getElementById('clientMain'), document.getElementById('clientMainWrap'), 0.68);
+        fitElementToBox(document.getElementById('clientExpr'), document.getElementById('clientExprWrap'), 0.24);
+        fitElementToBox(document.getElementById('opMain'), document.getElementById('opMainWrap'), null);
+        fitElementToBox(document.getElementById('opExpr'), document.getElementById('opExprWrap'), null);
+      }
+
+      function render() {
+        const elOpExpr = document.getElementById('opExpr');
+        const elOpMain = document.getElementById('opMain');
+        const elOpPreview = document.getElementById('opPreview');
+        const elClientMain = document.getElementById('clientMain');
+        const elClientExpr = document.getElementById('clientExpr');
+
+        const fullTokens = [...tokens];
+        if (currentInput !== '') fullTokens.push(currentInput);
+
+        const exprDisplay = fullTokens.length
+          ? fullTokens.map(t => (['+', '-', '*', '/'].includes(t) ? ' ' + opSymbol(t) + ' ' : formatDisplayNumber(t))).join('')
+          : '0';
+
+        const previewVal = evaluateTokens(fullTokens);
+        const hasOperation = tokens.length >= 2 && currentInput !== '';
+
+        elOpExpr.textContent = justEvaluated && lastFullEquation ? lastFullEquation : exprDisplay;
+        elOpMain.textContent = currentInput !== '' ? formatDisplayNumber(currentInput) : (tokens.length ? formatDisplayNumber(tokens[tokens.length - 1]) : '0');
+        elOpPreview.textContent = !justEvaluated && hasOperation && Number.isFinite(previewVal)
+          ? '= ' + formatDisplayNumber(previewVal)
+          : '';
+
+        const clientNumberToShow = (!justEvaluated && hasOperation && Number.isFinite(previewVal))
+          ? formatDisplayNumber(previewVal)
+          : elOpMain.textContent;
+
+        elClientMain.textContent = clientNumberToShow;
+        if (prefs.onlyTotal) {
+          elClientExpr.classList.add('invisible');
+        } else {
+          elClientExpr.classList.remove('invisible');
+          elClientExpr.textContent = justEvaluated && lastFullEquation ? lastFullEquation : exprDisplay;
+        }
+
+        saveCalcData();
+        requestAnimationFrame(fitAllDisplays);
+      }
+
+      function showToast(msg) {
+        const toastEl = document.getElementById('toast');
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.remove('opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('opacity-0'), 1800);
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast('Copiado: ' + text))
+            .catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copiado: ' + text);
+        } catch (e) {
+          showToast('No se pudo copiar');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function renderHistory() {
+        const historyList = document.getElementById('historyList');
+        const historyCount = document.getElementById('historyCount');
+        if (historyCount) historyCount.textContent = String(history.length);
+        if (!historyList) return;
+
+        if (!history.length) {
+          historyList.innerHTML = '<p class="text-xs opacity-60 text-center py-6">Aún no hay cálculos guardados.</p>';
+          return;
+        }
+        historyList.innerHTML = history.map((item, idx) => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-500/10 border border-slate-500/20">
+            <button type="button" onclick="f2f.useHistory(${idx})" class="cursor-pointer text-left flex-1 overflow-hidden">
+              <div class="text-[11px] opacity-60">${item.time}</div>
+              <div class="font-mono text-sm font-semibold truncate">${item.equation}</div>
+            </button>
+            <button type="button" onclick="f2f.copyHistory(${idx})" class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-500 text-xs font-semibold shrink-0">
+              Copiar
+            </button>
+          </div>
+        `).join('');
+      }
+
+      function updateFullscreenUI() {
+        const isNativeFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        const active = isNativeFs || isExpanded;
+        const fsIcon = document.getElementById('fsIcon');
+        const btnFs = document.getElementById('btnFullscreen');
+        if (fsIcon) fsIcon.textContent = active ? '🗗' : '⛶';
+        if (btnFs) {
+          if (active) {
+            btnFs.classList.add('bg-indigo-600', 'text-white');
+          } else {
+            btnFs.classList.remove('bg-indigo-600', 'text-white');
+          }
+        }
+        requestAnimationFrame(fitAllDisplays);
+      }
+
+      window.f2f = {
+        inputDigit(d) {
+          if (justEvaluated) {
+            tokens = [];
+            currentInput = d === '00' ? '0' : d;
+            justEvaluated = false;
+            lastFullEquation = '';
+            render();
+            return;
+          }
+          if (currentInput === '0') {
+            currentInput = d === '00' ? '0' : d;
+          } else if (currentInput.length < 15) {
+            currentInput += d;
+          }
+          render();
+        },
+
+        inputDot() {
+          if (justEvaluated) {
+            tokens = [];
+            currentInput = '0.';
+            justEvaluated = false;
+            lastFullEquation = '';
+            render();
+            return;
+          }
+          if (currentInput === '') {
+            currentInput = '0.';
+          } else if (!currentInput.includes('.')) {
+            currentInput += '.';
+          }
+          render();
+        },
+
+        inputOperator(op) {
+          if (justEvaluated) {
+            justEvaluated = false;
+            lastFullEquation = '';
+          }
+          if (currentInput !== '') {
+            if (currentInput.endsWith('.')) currentInput = currentInput.slice(0, -1);
+            tokens.push(currentInput);
+            tokens.push(op);
+            currentInput = '';
+          } else if (tokens.length > 0) {
+            const last = tokens[tokens.length - 1];
+            if (['+', '-', '*', '/'].includes(last)) {
+              tokens[tokens.length - 1] = op;
+            } else {
+              tokens.push(op);
+            }
+          } else {
+            tokens.push('0', op);
+          }
+          render();
+        },
+
+        inputPercent() {
+          if (currentInput === '') return;
+          const val = parseFloat(currentInput);
+          if (isNaN(val)) return;
+
+          if (tokens.length >= 2) {
+            const base = evaluateTokens(tokens.slice(0, -1));
+            const op = tokens[tokens.length - 1];
+            if (op === '+' || op === '-') {
+              currentInput = String(Math.round(((base * val) / 100 + Number.EPSILON) * 1e10) / 1e10);
+            } else {
+              currentInput = String(Math.round((val / 100 + Number.EPSILON) * 1e10) / 1e10);
+            }
+          } else {
+            currentInput = String(Math.round((val / 100 + Number.EPSILON) * 1e10) / 1e10);
+          }
+          render();
+        },
+
+        clearAll() {
+          tokens = [];
+          currentInput = '0';
+          justEvaluated = false;
+          lastFullEquation = '';
+          render();
+        },
+
+        backspace() {
+          if (justEvaluated) {
+            justEvaluated = false;
+            lastFullEquation = '';
+            render();
+            return;
+          }
+          if (currentInput.length > 1) {
+            currentInput = currentInput.slice(0, -1);
+          } else if (currentInput.length === 1 && currentInput !== '0') {
+            currentInput = '0';
+          } else if (tokens.length > 0) {
+            tokens.pop();
+            currentInput = tokens.pop() || '0';
+          }
+          render();
+        },
+
+        calculateEquals() {
+          const list = [...tokens];
+          if (currentInput !== '') {
+            if (currentInput.endsWith('.')) currentInput = currentInput.slice(0, -1);
+            list.push(currentInput);
+          } else if (list.length && ['+', '-', '*', '/'].includes(list[list.length - 1])) {
+            list.pop();
+          }
+          if (!list.length) return;
+
+          const exprClean = list.map(t => (['+', '-', '*', '/'].includes(t) ? opSymbol(t) : t)).join('');
+          const result = evaluateTokens(list);
+          const resultStr = Number.isFinite(result) ? String(result) : 'Error';
+
+          lastFullEquation = exprClean + '=' + resultStr;
+          if (list.length >= 3 && Number.isFinite(result)) {
+            const now = new Date();
+            const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            history.unshift({ equation: lastFullEquation, result: resultStr, time });
+            if (history.length > 30) history.pop();
+            renderHistory();
+          }
+
+          tokens = [];
+          currentInput = resultStr === 'Error' ? '0' : resultStr;
+          justEvaluated = true;
+          render();
+        },
+
+        toggleFullscreen() {
+          const docEl = document.documentElement;
+          const isNativeFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+
+          if (isNativeFs || isExpanded) {
+            isExpanded = false;
+            document.body.classList.remove('expanded-view');
+            if (isNativeFs) {
+              if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+              else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            }
+            updateFullscreenUI();
+            showToast('Vista normal');
+            return;
+          }
+
+          isExpanded = true;
+          document.body.classList.add('expanded-view');
+          updateFullscreenUI();
+
+          const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+          if (req) {
+            try {
+              const p = req.call(docEl);
+              if (p && typeof p.then === 'function') {
+                p.then(() => {
+                  updateFullscreenUI();
+                  showToast('Pantalla completa');
+                }).catch(() => {
+                  showToast('Modo expandido activo');
+                });
+              } else {
+                showToast('Modo expandido activo');
+              }
+            } catch (e) {
+              showToast('Modo expandido activo');
+            }
+          } else {
+            showToast('Modo expandido activo');
+          }
+        },
+
+        togglePrivacy() {
+          isPrivate = !isPrivate;
+          const elClientContent = document.getElementById('clientContent');
+          const elClientPrivacy = document.getElementById('clientPrivacyOverlay');
+          const privacyIcon = document.getElementById('privacyIcon');
+          const privacyLabel = document.getElementById('privacyLabel');
+          const elLiveDot = document.getElementById('liveDot');
+
+          if (isPrivate) {
+            elClientContent.classList.add('hidden');
+            elClientPrivacy.classList.remove('hidden');
+            elClientPrivacy.classList.add('flex');
+            privacyIcon.textContent = '🙈';
+            privacyLabel.textContent = 'Oculto';
+            elLiveDot.classList.replace('bg-emerald-400', 'bg-amber-400');
+          } else {
+            elClientPrivacy.classList.add('hidden');
+            elClientPrivacy.classList.remove('flex');
+            elClientContent.classList.remove('hidden');
+            privacyIcon.textContent = '👁️';
+            privacyLabel.textContent = 'Visible';
+            elLiveDot.classList.replace('bg-amber-400', 'bg-emerald-400');
+            fitAllDisplays();
+          }
+        },
+
+        toggleViewMode() {
+          prefs.onlyTotal = !prefs.onlyTotal;
+          savePrefs();
+          applyPrefs();
+          render();
+        },
+
+        copyEquation() {
+          copyText(getCopyableEquation());
+        },
+
+        toggleTheme() {
+          prefs.dark = !prefs.dark;
+          savePrefs();
+          applyPrefs();
+        },
+
+        openSettings() {
+          document.getElementById('settingsModal').classList.remove('hidden');
+        },
+
+        closeSettings() {
+          document.getElementById('settingsModal').classList.add('hidden');
+        },
+
+        setClientScale(val) {
+          prefs.clientScale = Math.min(100, Math.max(35, Number(val)));
+          savePrefs();
+          applyPrefs();
+        },
+
+        setOpScale(val) {
+          prefs.opScale = Math.min(100, Math.max(40, Number(val)));
+          savePrefs();
+          applyPrefs();
+        },
+
+        setTopHeight(val) {
+          prefs.topHeight = Math.min(58, Math.max(28, Number(val)));
+          savePrefs();
+          applyPrefs();
+        },
+
+        applyPreset(p) {
+          if (p === 'compact') {
+            prefs.clientScale = 50;
+            prefs.opScale = 60;
+            prefs.topHeight = 32;
+          } else if (p === 'medium') {
+            prefs.clientScale = 70;
+            prefs.opScale = 75;
+            prefs.topHeight = 34;
+          } else if (p === 'large') {
+            prefs.clientScale = 85;
+            prefs.opScale = 90;
+            prefs.topHeight = 36;
+          } else if (p === 'max') {
+            prefs.clientScale = 100;
+            prefs.opScale = 100;
+            prefs.topHeight = 34;
+          }
+          savePrefs();
+          applyPrefs();
+        },
+
+        resetSettings() {
+          prefs = { ...defaultPrefs, dark: prefs.dark };
+          savePrefs();
+          applyPrefs();
+          showToast('Tamaño máximo restaurado (100%)');
+        },
+
+        openHistory() {
+          renderHistory();
+          document.getElementById('historyModal').classList.remove('hidden');
+        },
+
+        closeHistory() {
+          document.getElementById('historyModal').classList.add('hidden');
+        },
+
+        clearHistory() {
+          history = [];
+          saveCalcData();
+          renderHistory();
+        },
+
+        useHistory(idx) {
+          const item = history[idx];
+          if (!item) return;
+          tokens = [];
+          currentInput = item.result;
+          justEvaluated = false;
+          lastFullEquation = '';
+          render();
+          this.closeHistory();
+        },
+
+        copyHistory(idx) {
+          const item = history[idx];
+          if (item) copyText(item.equation);
+        }
+      };
+
+      window.addEventListener('keydown', (e) => {
+        const settingsOpen = !document.getElementById('settingsModal').classList.contains('hidden');
+        const historyOpen = !document.getElementById('historyModal').classList.contains('hidden');
+        if (settingsOpen || historyOpen) {
+          if (e.key === 'Escape') {
+            f2f.closeSettings();
+            f2f.closeHistory();
+          }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+          e.preventDefault();
+          f2f.copyEquation();
+          return;
+        }
+        if (/^[0-9]$/.test(e.key)) {
+          e.preventDefault();
+          f2f.inputDigit(e.key);
+        } else if (['+', '-', '*', '/'].includes(e.key)) {
+          e.preventDefault();
+          f2f.inputOperator(e.key);
+        } else if (e.key === '.' || e.key === ',') {
+          e.preventDefault();
+          f2f.inputDot();
+        } else if (e.key === 'Enter' || e.key === '=') {
+          e.preventDefault();
+          f2f.calculateEquals();
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          f2f.backspace();
+        } else if (e.key === 'Escape' || e.key === 'Delete') {
+          e.preventDefault();
+          f2f.clearAll();
+        } else if (e.key === '%') {
+          e.preventDefault();
+          f2f.inputPercent();
+        }
+      });
+
+      document.addEventListener('fullscreenchange', updateFullscreenUI);
+      document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
+      window.addEventListener('resize', fitAllDisplays);
+
+      // Guardado al cerrar/ocultar y re-sincronización al volver o reconectar
+      function flushAll() {
+        saveCalcData();
+        clearTimeout(prefsSaveTimer);
+        syncPrefs();
+      }
+      window.addEventListener('pagehide', flushAll);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushAll();
+        else loadPrefsFromServer();
+      });
+      window.addEventListener('online', () => {
+        if (pendingSync) syncPrefs();
+        else loadPrefsFromServer();
+      });
+
+      applyPrefs();
+      renderHistory();
+      render();
+      loadPrefsFromServer();
+    })();
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
