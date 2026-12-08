@@ -1,4 +1,4 @@
-const CACHE = 'f2f-v2';
+const CACHE = 'f2f-v3';
 const SHELL = ['./', './index.html', './styles.css', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
